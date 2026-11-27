@@ -27,7 +27,7 @@ PALETTE = {0: (230, 57, 70), 1: (244, 162, 97), 2: (42, 157, 143), 3: (67, 97, 2
 def get_health(api_url: str) -> Tuple[str, str]:
     """Return (state, text): state is 'ok', 'degraded' or 'down'."""
     try:
-        r = requests.get(f"{api_url}/heath", timeout=3)
+        r = requests.get(f"{api_url}/health", timeout=3)
         data = r.json()
         if data.get("model_loaded"):
             return "ok", f"API ready, model {data.get('model_name')} v{data.get('model_version')} ({data.get('model_alias')})"
@@ -101,7 +101,7 @@ def main() -> None:
     with st.sidebar:
         st.header("Settings")
         api_url = st.text_input("API URL", API_URL).rstrip("/")
-        conf = st.sidebar("Confidence threshold", 0.0, 1.0, 0.25, 0.05,
+        conf = st.slider("Confidence threshold", 0.0, 1.0, 0.25, 0.05,
                          help="Lower: more detections (fewer missed tumors, more false alarms). "
                               "Higher: fewer, more certain detections.")
         state, text = get_health(api_url)

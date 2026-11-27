@@ -31,7 +31,7 @@ AUGMENTATION = {
 def find_dir(root : Path, name : str):
     """ Find a folder called `name` anywhere under the root """
     for p in root.rglob("*"):
-        if p.is_dir() and p.name.lower() == p.name.lower():
+        if p.is_dir() and p.name.lower() == name.lower():
             return p
     raise FileNotFoundError(f"'{name}' not found under {root}")
 

@@ -7,6 +7,7 @@ Docs: http://localhost:8000/docs
 """
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -33,13 +34,20 @@ _predict_lock = threading.Lock() # one inference at a time: YOLO models are not 
 async def lifespan(app: FastAPI):
     """Load the champion model ONCE, when the API starts."""
     app.state.model, app.state.info, app.state.error = None, None, None
-    try:
-        start_tracking()
-        app.state.model, app.state.info = load_model(alias=MODEL_ALIAS, model_name=MODEL_NAME)
-        print(f"Model loaded: {MODEL_NAME}@{MODEL_ALIAS} (version {app.state.info['version']})")
-    except Exception as e:
-        app.state.error = str(e)
-        print(f"WARNING: model not loaded: {e}")
+    # MLflow may still be starting, or the first champion may not be promoted yet.
+    for attempt in range(1, 11):
+        try:
+            start_tracking()
+            app.state.model, app.state.info = load_model(alias=MODEL_ALIAS, model_name=MODEL_NAME)
+            app.state.error = None
+            print(f"Model loaded: {MODEL_NAME}@{MODEL_ALIAS} (version {app.state.info['version']})")
+            break
+        except Exception as e:
+            app.state.error = str(e)
+            if attempt < 10:
+                time.sleep(3)
+    else:
+        print(f"WARNING: model not loaded: {app.state.error}")
     yield
 
 app = FastAPI(
@@ -64,7 +72,7 @@ def health():
         error=app.state.error,
     )
 
-def _read_image(file: UploadFile) -> np.adarray:
+def _read_image(file: UploadFile) -> np.ndarray:
     """Validate the upload and decode it. Raises HTTPException 400 with a clear message."""
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in cfg.IMG_EXTS:
@@ -81,7 +89,7 @@ def _read_image(file: UploadFile) -> np.adarray:
     return image
 
 @app.post("/predict", response_model=PredictResponse, tags=["inference"])
-def predect(
+def predict(
     file: UploadFile = File(..., description="MRI image (jpeg, jpg, bmp or png)"),
     conf: float = Query(DEFAULT_CONF, ge=0.0, le=1.0, description="Minimum confidence, between 0 and 1")
 ):
@@ -93,11 +101,11 @@ def predect(
     height , width = image.shape[:2]
 
     with _predict_lock:
-        result = model.predict(image, conf=conf, image=cfg.IMAGE_SIZE, devic=cfg.DEVICE, verbos=False)[0]
+        result = model.predict(image, conf=conf, imgsz=cfg.IMAGE_SIZE, device=cfg.DEVICE, verbose=False)[0]
 
     boxes = result.boxes.xyxy.cpu().numpy()
     scores = result.boxes.conf.cpu().numpy()
-    classes = result.boxes.cls.cpu().numpy().astypr(int)
+    classes = result.boxes.cls.cpu().numpy().astype(int)
 
     detections = [
         Detection(class_id=int(c), class_name=model.names[int(c)], confidence=round(float(s), 4),

@@ -92,7 +92,7 @@ def cmd_promote(args) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="NeuroVision pipeline steps")
-    sub = parser.add_subparsers(dest="command"ssh -p 12526 root@79.160.189.79 -L 8080:localhost:8080, required=True)
+    sub = parser.add_subparsers(dest="command", required=True)
  
     sub.add_parser("prepare").set_defaults(func=cmd_prepare)
  

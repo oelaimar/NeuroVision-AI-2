@@ -301,13 +301,16 @@ def check_leakage(class_names=cfg.CLASS_NAMES, data_dir: Path = cfg.DATA_DIR):
     ).set_index("splits")
     return balance, leakage
 
-if __name__ == "__main__":
-
+def prepare_dataset():
+    """Run collect -> split -> organize -> write data.yaml. Used by the Airflow CLI."""
     pairs, orphans = collect_pairs()
-    print("Pairs per class:", {c: len(v) for c, v in pairs.items()})
-    print("Total pairs    :", sum(len(v) for v in pairs.values()))
-    print("Orphan images  :", len(orphans))
-
     counts = split_pairs(pairs)
     report = organize()
+    report["orphan_images"] = len(orphans)
+    write_data_yaml()
+    return report, counts
+
+
+if __name__ == "__main__":
+    report, _ = prepare_dataset()
     print(json.dumps(report, indent=2))

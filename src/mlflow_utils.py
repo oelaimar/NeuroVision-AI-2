@@ -62,8 +62,8 @@ def pick_champion(runs: pd.DataFrame, max_map_drop: float = 0.05) -> str:
     eligible = runs[runs["map50"] >= runs["map50"].max() - max_map_drop]
     return eligible.sort_values("recall", ascending=False).iloc[0]["run_id"]
 
-def register_champion(run_id: str, model_name: str = "neurovision-yolov8", alias: str = "champion") -> str:
-    """Register the weights of a run in the Model Registry and point the alias to the new version."""
+def register_version(run_id: str, model_name: str = "neurovision-yolov8") -> str:
+    """Register the weights of a run as a new model version; return the version number."""
     client = MlflowClient()
     try:
         client.create_registered_model(model_name)
@@ -75,11 +75,28 @@ def register_champion(run_id: str, model_name: str = "neurovision-yolov8", alias
     ).version
 
     metrics = client.get_run(run_id).data.metrics
-    for key in ("recall", "precision", "map50", "map50_95"):
+    for key in ("recall", "precision", "map50", "map50_95",
+                "eval_recall", "eval_precision", "eval_map50", "eval_map50_95"):
         if key in metrics:
             client.set_model_version_tag(model_name, version, key, f"{metrics[key]:.4f}")
+    return version
 
-    client.set_registered_model_alias(model_name, alias, version)
+
+def set_alias(model_name: str, version: str, alias: str = "champion") -> None:
+    """Point `alias` at an existing model version."""
+    MlflowClient().set_registered_model_alias(model_name, alias, str(version))
+
+
+def is_better(new: dict, current: dict, max_map_drop: float = 0.05) -> bool:
+    """Medical rule: higher recall, with mAP@0.5 no more than `max_map_drop` lower."""
+    return (new["recall"] > current["recall"]
+            and new["map50"] >= current["map50"] - max_map_drop)
+
+
+def register_champion(run_id: str, model_name: str = "neurovision-yolov8", alias: str = "champion") -> str:
+    """Register a run in the Model Registry and point the alias at the new version."""
+    version = register_version(run_id, model_name)
+    set_alias(model_name, version, alias)
     print(f"{model_name} version {version} is now '{alias}' (run {run_id[:8]})")
     return version
 

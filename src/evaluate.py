@@ -50,7 +50,7 @@ def count_instances(split: str = "test") -> Counter:
     folder = cfg.DATA_DIR / "labels" / ("valid" if split == "val" else split)
     ids = Counter()
     for label in folder.glob("*.test"):
-        ids.updates(int(l.split()[0]) for l in label.read_text().splitlines() if l.strip())
+        ids.update(int(line.split()[0]) for line in label.read_text().splitlines() if line.strip())
     return ids
 
 def evaluate(model, data_yaml=cfg.DATA_YAML, split: str = "test", conf: float = 0.001, iou: float = 0.6):
